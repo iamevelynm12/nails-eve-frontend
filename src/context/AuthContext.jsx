@@ -1,15 +1,16 @@
 import { createContext, useState, useEffect } from "react";
-import { registerRequest, loginRequest, verifyTokenRequest } from '../api/auth';
-import Cookies from 'js-cookie';
+import { registerRequest, loginRequest, logoutRequest, verifyTokenRequest } from '../api/auth';
 
 export const AuthContext = createContext();
 
 export const AuthProvider = ({ children }) => {
     const [user, setUser] = useState(null);
     const [isAuthenticated, setIsAuthenticated] = useState(false);
+    const [isAdmin, setIsAdmin] = useState(false);
     const [errors, setErrors] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
 
+    // Los mensajes de error se limpian solos a los 5 segundos
     useEffect(() => {
         if (errors.length > 0) {
             const timer = setTimeout(() => setErrors([]), 5000);
@@ -17,11 +18,24 @@ export const AuthProvider = ({ children }) => {
         }
     }, [errors]);
 
+    const startSession = (data) => {
+        setUser(data);
+        setIsAuthenticated(true);
+        setIsAdmin(data.role === 'admin');   // el rol lo decide el backend, nunca el formulario
+    };
+
+    const clearSession = () => {
+        setUser(null);
+        setIsAuthenticated(false);
+        setIsAdmin(false);
+    };
+
     const signUp = async (values) => {
         try {
-            const res = await registerRequest(values);
-            setUser(res.data);
-            setIsAuthenticated(true);
+            // Solo se envían los campos que el backend espera (se excluye "confirm")
+            const { username, email, password } = values;
+            const res = await registerRequest({ username, email, password });
+            startSession(res.data);
         } catch (error) {
             setErrors(error.response?.data?.message || ['Error al registrarse']);
         }
@@ -30,40 +44,32 @@ export const AuthProvider = ({ children }) => {
     const signIn = async (values) => {
         try {
             const res = await loginRequest(values);
-            setUser(res.data);
-            setIsAuthenticated(true);
+            startSession(res.data);
         } catch (error) {
-            setErrors(error.response?.data?.message || ['Credenciales incorrectas']);
+            setErrors(error.response?.data?.message || ['Error al iniciar sesión']);
         }
     };
 
-    const logout = () => {
-        Cookies.remove('token');
-        setUser(null);
-        setIsAuthenticated(false);
+    // Cierra sesión en el servidor (borra la cookie httpOnly) y limpia el estado local
+    const logout = async () => {
+        try {
+            await logoutRequest();
+        } catch (error) {
+            // Si el token ya expiró igual se limpia la sesión local
+        } finally {
+            clearSession();
+        }
     };
 
+    // Al cargar la app se le pregunta al backend si la cookie de sesión sigue siendo válida
+    // (la cookie es httpOnly, por eso JavaScript no puede leerla directamente)
     useEffect(() => {
         async function checkLogin() {
-            const token = Cookies.get('token');
-            if (!token) {
-                setIsAuthenticated(false);
-                setIsLoading(false);
-                return;
-            }
-
             try {
                 const res = await verifyTokenRequest();
-                if (!res.data) {
-                    setIsAuthenticated(false);
-                    setIsLoading(false);
-                    return;
-                }
-                setIsAuthenticated(true);
-                setUser(res.data);
+                startSession(res.data);
             } catch (error) {
-                setIsAuthenticated(false);
-                setUser(null);
+                clearSession();
             } finally {
                 setIsLoading(false);
             }
@@ -73,13 +79,8 @@ export const AuthProvider = ({ children }) => {
 
     return (
         <AuthContext.Provider value={{
-            signUp,
-            signIn,
-            logout,
-            user,
-            isAuthenticated,
-            errors,
-            isLoading
+            signUp, signIn, logout,
+            user, isAuthenticated, isAdmin, errors, isLoading
         }}>
             {children}
         </AuthContext.Provider>

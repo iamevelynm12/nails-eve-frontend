@@ -1,8 +1,13 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import logo from '../assets/logo.png';
+import iconEstrella from '../assets/icons/estrella.png';
 import { Link, useNavigate } from 'react-router';
 import { useAuth } from '../context/UseAuthContext';
+import { useProducts } from '../context/ProductContext'; // <--- Importamos el contexto del carrito/productos
+import { getPackagesRequest } from '../api/packages';
+import { getParametersRequest } from '../api/parameters';
 
-const BASE_PACKAGES = [
+const DEFAULT_BASE_PACKAGES = [
   { id: '01', name: 'Manicura gel', price: 280 },
   { id: '02', name: 'Gelish con diseño', price: 380 },
   { id: '03', name: 'Acrílico clásico', price: 520 },
@@ -11,13 +16,13 @@ const BASE_PACKAGES = [
   { id: '06', name: 'Uñas esculturales', price: 720 },
 ];
 
-const MATERIALS = [
+const DEFAULT_MATERIALS = [
   { id: 'acrilico', name: 'Acrílico', extra: 0 },
   { id: 'gel', name: 'Gel', extra: 60 },
   { id: 'softgel', name: 'Soft gel', extra: 80 },
 ];
 
-const LENGTHS = [
+const DEFAULT_LENGTHS = [
   { id: '1', name: 'Largo #1', extra: 0 },
   { id: '2', name: 'Largo #2', extra: 50 },
   { id: '3', name: 'Largo #3', extra: 100 },
@@ -25,13 +30,13 @@ const LENGTHS = [
   { id: '5', name: 'Largo #5', extra: 200 },
 ];
 
-const EFFECTS = [
+const DEFAULT_EFFECTS = [
   { id: 'none', name: 'Sin efecto', extra: 0 },
   { id: 'aura', name: 'Aura', extra: 100 },
   { id: 'chrome', name: 'Efecto espejo / Chrome', extra: 80 },
 ];
 
-const GEMS = [
+const DEFAULT_GEMS = [
   { id: 'none', name: 'Sin pedrería', extra: 0 },
   { id: 'sutil', name: 'Detalle sutil', extra: 50 },
   { id: 'completo', name: 'Diseño completo', extra: 110 },
@@ -39,23 +44,89 @@ const GEMS = [
 
 export default function CotizadorPage() {
   const { isAuthenticated, user, logout } = useAuth();
+  const { addToCart } = useProducts(); // <--- Usamos la función para agregar al carrito
   const navigate = useNavigate();
 
-  const [selectedPkg, setSelectedPkg] = useState(BASE_PACKAGES[2]);
-  const [selectedMat, setSelectedMat] = useState(MATERIALS[0]);
-  const [selectedLen, setSelectedLen] = useState(LENGTHS[0]);
-  const [selectedEff, setSelectedEff] = useState(EFFECTS[0]);
-  const [selectedGem, setSelectedGem] = useState(GEMS[0]);
+  // Catálogo y parámetros: se cargan de la API (GET /packages y GET /parameters);
+  // si el servidor no responde o no hay datos se usan los valores base.
+  const [packages, setPackages] = useState(DEFAULT_BASE_PACKAGES);
+  const [materials, setMaterials] = useState(DEFAULT_MATERIALS);
+  const [lengths, setLengths] = useState(DEFAULT_LENGTHS);
+  const [effects, setEffects] = useState(DEFAULT_EFFECTS);
+  const [gems, setGems] = useState(DEFAULT_GEMS);
+
+  const [selectedPkg, setSelectedPkg] = useState(DEFAULT_BASE_PACKAGES[2]);
+  const [selectedMat, setSelectedMat] = useState(DEFAULT_MATERIALS[0]);
+  const [selectedLen, setSelectedLen] = useState(DEFAULT_LENGTHS[0]);
+  const [selectedEff, setSelectedEff] = useState(DEFAULT_EFFECTS[0]);
+  const [selectedGem, setSelectedGem] = useState(DEFAULT_GEMS[0]);
+
+  useEffect(() => {
+    const toOptions = (list, cat) => list
+      .filter((p) => p.categoria === cat)
+      .map((p) => ({ id: p._id, name: p.nombre_opcion, extra: p.precio_adicional }));
+
+    getParametersRequest().then((res) => {
+      const mats = toOptions(res.data, 'Material');
+      const lens = toOptions(res.data, 'Largo');
+      const effs = toOptions(res.data, 'Efecto');
+      const gms = toOptions(res.data, 'Pedreria');
+      if (mats.length) { setMaterials(mats); setSelectedMat(mats[0]); }
+      if (lens.length) { setLengths(lens); setSelectedLen(lens[0]); }
+      if (effs.length) { setEffects(effs); setSelectedEff(effs[0]); }
+      if (gms.length) { setGems(gms); setSelectedGem(gms[0]); }
+    }).catch(() => {});
+
+    getPackagesRequest().then((res) => {
+      if (res.data.length) {
+        const pkgs = res.data.map((p) => ({ id: p._id, name: p.nombre_paquete, price: p.precio_base }));
+        setPackages(pkgs);
+        // /cotizador?paquete=<id> preselecciona el paquete elegido en el catálogo
+        const wanted = new URLSearchParams(window.location.search).get('paquete');
+        setSelectedPkg(pkgs.find((p) => p.id === wanted) || pkgs[0]);
+      }
+    }).catch(() => {});
+  }, []);
 
   const subtotal = selectedPkg.price + selectedMat.extra + selectedLen.extra + selectedEff.extra + selectedGem.extra;
   const anticipo = Math.round(subtotal * 0.5);
+
+  const [bookError, setBookError] = useState('');
 
   const handleBook = () => {
     if (!isAuthenticated) {
       navigate('/login');
       return;
     }
-    navigate('/profile');
+
+    // El precio real lo calcula el servidor con los IDs del catálogo; sin catálogo cargado no se puede reservar
+    const isId = (v) => /^[0-9a-fA-F]{24}$/.test(String(v));
+    if (![selectedPkg.id, selectedMat.id, selectedLen.id].every(isId)) {
+      setBookError('El catálogo aún no está disponible. Intenta de nuevo en unos minutos.');
+      return;
+    }
+    setBookError('');
+
+    // Creamos el objeto del set personalizado que armó la clienta
+    const customSet = {
+      _id: `custom-${selectedPkg.id}-${selectedMat.id}-${selectedLen.id}`,
+      name: `${selectedPkg.name} (${selectedMat.name}, ${selectedLen.name}, ${selectedEff.name}, ${selectedGem.name})`,
+      price: subtotal,
+      stock: 10,
+      // Solo se mandan los IDs elegidos: el servidor calcula el total, el anticipo y guarda la cotización
+      design: {
+        packageId: selectedPkg.id,
+        materialId: selectedMat.id,
+        lengthId: selectedLen.id,
+        ...(isId(selectedEff.id) ? { effectId: selectedEff.id } : {}),
+        ...(isId(selectedGem.id) ? { gemId: selectedGem.id } : {}),
+      },
+      packageName: selectedPkg.name,
+    };
+
+    // Lo agregamos al carrito y mandamos directo a la pasarela de pago (/sale)
+    addToCart(customSet);
+    navigate('/sale');
   };
 
   return (
@@ -63,16 +134,7 @@ export default function CotizadorPage() {
       {/* Navbar */}
       <header className="w-full bg-white border-b border-[#F0ECEF] px-8 lg:px-12 py-5 flex items-center justify-between">
         <Link to="/" className="flex items-center gap-3">
-          <div className="grid grid-cols-2 gap-0.5 rotate-45">
-            <span className="w-2 h-2 rounded-full bg-[#7D6B7D]"></span>
-            <span className="w-2 h-2 rounded-full bg-[#9E8B9E]"></span>
-            <span className="w-2 h-2 rounded-full bg-[#9E8B9E]"></span>
-            <span className="w-2 h-2 rounded-full bg-[#7D6B7D]"></span>
-          </div>
-          <div className="flex flex-col leading-none">
-            <span className="font-serif text-2xl tracking-tight text-[#2C242C] font-bold">nails eve</span>
-            <span className="text-[9px] font-sans font-semibold tracking-[0.25em] text-[#7D6B7D] mt-0.5">DESIGNS</span>
-          </div>
+          <img src={logo} alt="Nails Eve Designs" className="h-14 -my-2 w-auto object-contain" />
         </Link>
 
         <nav className="hidden md:flex items-center gap-8 text-sm text-[#4A3D4A]">
@@ -81,8 +143,8 @@ export default function CotizadorPage() {
           <Link to="/profile" className="hover:text-[#7D6B7D] transition-colors">Mis citas</Link>
           
           <div className="flex items-center gap-2 border-l border-r border-[#EFECEF] px-4">
-            <a href="#fb" className="w-7 h-7 rounded-full border border-[#E4DFE4] flex items-center justify-center text-[10px] font-medium text-[#7D6B7D] hover:bg-[#F2EEF3]">FB</a>
-            <a href="#ig" className="w-7 h-7 rounded-full border border-[#E4DFE4] flex items-center justify-center text-[10px] font-medium text-[#7D6B7D] hover:bg-[#F2EEF3]">IG</a>
+            <a href="https://www.facebook.com/nails.eve12/" target="_blank" rel="noopener noreferrer" className="w-7 h-7 rounded-full border border-[#E4DFE4] flex items-center justify-center text-[10px] font-medium text-[#7D6B7D] hover:bg-[#F2EEF3]">FB</a>
+            <a href="https://www.instagram.com/iam_nailseve/" target="_blank" rel="noopener noreferrer" className="w-7 h-7 rounded-full border border-[#E4DFE4] flex items-center justify-center text-[10px] font-medium text-[#7D6B7D] hover:bg-[#F2EEF3]">IG</a>
           </div>
 
           {isAuthenticated ? (
@@ -148,10 +210,10 @@ export default function CotizadorPage() {
               <p className="text-xs text-[#7A6B7A] mb-4 pl-6">Selecciona el servicio que quieres personalizar.</p>
               <select
                 value={selectedPkg.id}
-                onChange={(e) => setSelectedPkg(BASE_PACKAGES.find(p => p.id === e.target.value))}
+                onChange={(e) => setSelectedPkg(packages.find(p => p.id === e.target.value))}
                 className="w-full bg-white border border-[#DCD3DD] text-[#2C242C] px-4 py-3 rounded-xl text-sm focus:outline-none focus:border-[#7D6B7D]"
               >
-                {BASE_PACKAGES.map(pkg => (
+                {packages.map(pkg => (
                   <option key={pkg.id} value={pkg.id}>{pkg.name} — ${pkg.price} MXN</option>
                 ))}
               </select>
@@ -167,7 +229,7 @@ export default function CotizadorPage() {
               </div>
               <p className="text-xs text-[#7A6B7A] mb-4 pl-6">Escoge la base de tu diseño.</p>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                {MATERIALS.map(mat => {
+                {materials.map(mat => {
                   const active = selectedMat.id === mat.id;
                   return (
                     <button
@@ -178,7 +240,7 @@ export default function CotizadorPage() {
                         active ? 'bg-[#F6F2F7] border-[#7D6B7D]' : 'bg-white border-[#E6DFE7] hover:border-[#C5B8C6]'
                       }`}
                     >
-                      {active && <span className="absolute top-3 right-3 text-xs text-[#7D6B7D]">✓</span>}
+                      {active && <span className="absolute top-3 right-3 text-xs text-[#7D6B7D]"><svg className="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fillRule="evenodd" d="M16.7 5.3a1 1 0 010 1.4l-7.5 7.5a1 1 0 01-1.4 0L3.3 9.7a1 1 0 111.4-1.4l3.8 3.8 6.8-6.8a1 1 0 011.4 0z" clipRule="evenodd" /></svg></span>}
                       <span className="block text-sm font-semibold text-[#2C242C]">{mat.name}</span>
                       <span className="block text-xs text-[#7A6B7A] mt-1">{mat.extra === 0 ? 'Incluido' : `+$${mat.extra} MXN`}</span>
                     </button>
@@ -197,7 +259,7 @@ export default function CotizadorPage() {
               </div>
               <p className="text-xs text-[#7A6B7A] mb-4 pl-6">Elige la longitud que prefieras.</p>
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-                {LENGTHS.map(len => {
+                {lengths.map(len => {
                   const active = selectedLen.id === len.id;
                   return (
                     <button
@@ -208,7 +270,7 @@ export default function CotizadorPage() {
                         active ? 'bg-[#F6F2F7] border-[#7D6B7D]' : 'bg-white border-[#E6DFE7] hover:border-[#C5B8C6]'
                       }`}
                     >
-                      {active && <span className="absolute top-2.5 right-2.5 text-xs text-[#7D6B7D]">✓</span>}
+                      {active && <span className="absolute top-2.5 right-2.5 text-xs text-[#7D6B7D]"><svg className="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fillRule="evenodd" d="M16.7 5.3a1 1 0 010 1.4l-7.5 7.5a1 1 0 01-1.4 0L3.3 9.7a1 1 0 111.4-1.4l3.8 3.8 6.8-6.8a1 1 0 011.4 0z" clipRule="evenodd" /></svg></span>}
                       <span className="block text-xs font-semibold text-[#2C242C]">{len.name}</span>
                       <span className="block text-[11px] text-[#7A6B7A] mt-1">{len.extra === 0 ? 'Incluido' : `+$${len.extra} MXN`}</span>
                     </button>
@@ -227,7 +289,7 @@ export default function CotizadorPage() {
               </div>
               <p className="text-xs text-[#7A6B7A] mb-4 pl-6">Dale un acabado especial a tu set.</p>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                {EFFECTS.map(eff => {
+                {effects.map(eff => {
                   const active = selectedEff.id === eff.id;
                   return (
                     <button
@@ -238,7 +300,7 @@ export default function CotizadorPage() {
                         active ? 'bg-[#F6F2F7] border-[#7D6B7D]' : 'bg-white border-[#E6DFE7] hover:border-[#C5B8C6]'
                       }`}
                     >
-                      {active && <span className="absolute top-3 right-3 text-xs text-[#7D6B7D]">✓</span>}
+                      {active && <span className="absolute top-3 right-3 text-xs text-[#7D6B7D]"><svg className="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fillRule="evenodd" d="M16.7 5.3a1 1 0 010 1.4l-7.5 7.5a1 1 0 01-1.4 0L3.3 9.7a1 1 0 111.4-1.4l3.8 3.8 6.8-6.8a1 1 0 011.4 0z" clipRule="evenodd" /></svg></span>}
                       <span className="block text-sm font-semibold text-[#2C242C]">{eff.name}</span>
                       <span className="block text-xs text-[#7A6B7A] mt-1">{eff.extra === 0 ? 'Incluido' : `+$${eff.extra} MXN`}</span>
                     </button>
@@ -257,7 +319,7 @@ export default function CotizadorPage() {
               </div>
               <p className="text-xs text-[#7A6B7A] mb-4 pl-6">Los detalles hacen la diferencia.</p>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                {GEMS.map(gem => {
+                {gems.map(gem => {
                   const active = selectedGem.id === gem.id;
                   return (
                     <button
@@ -268,7 +330,7 @@ export default function CotizadorPage() {
                         active ? 'bg-[#F6F2F7] border-[#7D6B7D]' : 'bg-white border-[#E6DFE7] hover:border-[#C5B8C6]'
                       }`}
                     >
-                      {active && <span className="absolute top-3 right-3 text-xs text-[#7D6B7D]">✓</span>}
+                      {active && <span className="absolute top-3 right-3 text-xs text-[#7D6B7D]"><svg className="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fillRule="evenodd" d="M16.7 5.3a1 1 0 010 1.4l-7.5 7.5a1 1 0 01-1.4 0L3.3 9.7a1 1 0 111.4-1.4l3.8 3.8 6.8-6.8a1 1 0 011.4 0z" clipRule="evenodd" /></svg></span>}
                       <span className="block text-sm font-semibold text-[#2C242C]">{gem.name}</span>
                       <span className="block text-xs text-[#7A6B7A] mt-1">{gem.extra === 0 ? 'Incluido' : `+$${gem.extra} MXN`}</span>
                     </button>
@@ -282,7 +344,7 @@ export default function CotizadorPage() {
           <div className="w-full lg:w-4/12 bg-[#F4EFF5] border border-[#E4DCE5] rounded-2xl p-8 shadow-sm lg:sticky lg:top-8">
             <div className="flex items-center justify-between text-[10px] uppercase tracking-widest text-[#7D6B7D] font-bold mb-2">
               <span>TU COTIZACIÓN</span>
-              <span className="text-base">✳</span>
+              <img src={iconEstrella} alt="" className="w-4 h-4 object-contain" />
             </div>
 
             <h2 className="text-2xl font-serif text-[#2C242C]">{selectedPkg.name}</h2>
@@ -322,11 +384,13 @@ export default function CotizadorPage() {
               </div>
             </div>
 
+            {bookError && <p className="text-red-500 text-xs mb-3">{bookError}</p>}
+
             <button
               onClick={handleBook}
               className="w-full bg-[#7D6B7D] hover:bg-[#6A596A] text-white font-medium py-3.5 rounded-xl transition-colors text-sm flex items-center justify-between px-6 shadow-sm"
             >
-              <span>Agendar cita</span>
+              <span>Agendar y Pagar</span>
               <span>→</span>
             </button>
 
@@ -340,7 +404,7 @@ export default function CotizadorPage() {
       {/* Footer */}
       <footer className="w-full bg-[#F2EEF3] border-t border-[#E5DFE5] py-6 px-12 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#7A6B7A] mt-16">
         <div className="flex items-center gap-2">
-          <span className="font-serif text-base font-bold text-[#2C242C]">nails eve</span>
+          <img src={logo} alt="Nails Eve Designs" className="h-6 w-auto object-contain" />
           <span className="italic font-serif text-[#7A6B7A]">Diseños a tu medida, momentos para ti.</span>
         </div>
         <span>© Nails Eve Designs</span>

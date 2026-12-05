@@ -1,10 +1,13 @@
 import React, { useEffect } from 'react';
+import logo from '../assets/logo.png';
 import { useForm } from 'react-hook-form';
 import { useAuth } from '../context/UseAuthContext';
 import { Link, useNavigate } from 'react-router';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { loginSchema } from '../schemas/loginSchema';
 
 export default function LoginPage() {
-  const { register, handleSubmit, formState: { errors } } = useForm();
+  const { register, handleSubmit, formState: { errors } } = useForm({ resolver: zodResolver(loginSchema) });
   const { signIn, isAuthenticated, user, errors: loginErrors } = useAuth();
   const navigate = useNavigate();
 
@@ -26,16 +29,7 @@ export default function LoginPage() {
     <div className="min-h-screen bg-[#FAF8F9] flex flex-col justify-between font-sans text-[#2C242C]">
       <header className="w-full bg-white border-b border-[#F0ECEF] px-12 py-5 flex items-center justify-between">
         <Link to="/" className="flex items-center gap-3">
-          <div className="grid grid-cols-2 gap-0.5 rotate-45">
-            <span className="w-2 h-2 rounded-full bg-[#7D6B7D]"></span>
-            <span className="w-2 h-2 rounded-full bg-[#9E8B9E]"></span>
-            <span className="w-2 h-2 rounded-full bg-[#9E8B9E]"></span>
-            <span className="w-2 h-2 rounded-full bg-[#7D6B7D]"></span>
-          </div>
-          <div className="flex flex-col leading-none">
-            <span className="font-serif text-2xl tracking-tight text-[#2C242C] font-bold">nails eve</span>
-            <span className="text-[9px] font-sans font-semibold tracking-[0.25em] text-[#7D6B7D] mt-0.5">DESIGNS</span>
-          </div>
+          <img src={logo} alt="Nails Eve Designs" className="h-20 w-ah-20 -my-5 w-auto object-containuto object-contain" />
         </Link>
         <nav className="hidden md:flex items-center gap-10 text-sm text-[#4A3D4A]">
           <Link to="/products" className="hover:text-[#7D6B7D]">Paquetes</Link>
@@ -85,7 +79,7 @@ export default function LoginPage() {
               <label className="block text-xs font-semibold text-[#2C242C] mb-2">Correo</label>
               <input 
                 type="email" 
-                {...register("email", { required: "El correo es obligatorio" })}
+                {...register("email")}
                 className="w-full bg-white border border-[#DCD3DD] text-[#2C242C] px-4 py-3 rounded-xl focus:outline-none focus:border-[#7A6B7A] transition-colors text-sm placeholder:text-[#A89FA9]"
                 placeholder="tu@correo.com"
               />
@@ -96,9 +90,9 @@ export default function LoginPage() {
               <label className="block text-xs font-semibold text-[#2C242C] mb-2">Contraseña</label>
               <input 
                 type="password" 
-                {...register("password", { required: "La contraseña es obligatoria" })}
+                {...register("password")}
                 className="w-full bg-white border border-[#DCD3DD] text-[#2C242C] px-4 py-3 rounded-xl focus:outline-none focus:border-[#7A6B7A] transition-colors text-sm placeholder:text-[#A89FA9]"
-                placeholder="Mínimo 6 caracteres"
+                placeholder="Tu contraseña" autoComplete="current-password"
               />
               {errors.password && <span className="text-red-500 text-xs mt-1 block">{errors.password.message}</span>}
             </div>

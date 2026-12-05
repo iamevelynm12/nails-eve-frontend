@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import logo from '../assets/logo.png';
 import { useForm } from 'react-hook-form';
 import { useAuth } from '../context/UseAuthContext';
 import { Link, useNavigate } from 'react-router';
@@ -27,16 +28,7 @@ export default function RegisterPage() {
       {/* Navbar */}
       <header className="w-full bg-white border-b border-[#F0ECEF] px-8 lg:px-12 py-5 flex items-center justify-between">
         <Link to="/" className="flex items-center gap-3">
-          <div className="grid grid-cols-2 gap-0.5 rotate-45">
-            <span className="w-2 h-2 rounded-full bg-[#7D6B7D]"></span>
-            <span className="w-2 h-2 rounded-full bg-[#9E8B9E]"></span>
-            <span className="w-2 h-2 rounded-full bg-[#9E8B9E]"></span>
-            <span className="w-2 h-2 rounded-full bg-[#7D6B7D]"></span>
-          </div>
-          <div className="flex flex-col leading-none">
-            <span className="font-serif text-2xl tracking-tight text-[#2C242C] font-bold">nails eve</span>
-            <span className="text-[9px] font-sans font-semibold tracking-[0.25em] text-[#7D6B7D] mt-0.5">DESIGNS</span>
-          </div>
+          <img src={logo} alt="Nails Eve Designs" className="" />
         </Link>
 
         <nav className="hidden md:flex items-center gap-8 text-sm text-[#4A3D4A]">
@@ -45,8 +37,8 @@ export default function RegisterPage() {
           <Link to="/citas" className="hover:text-[#7D6B7D] transition-colors">Mis citas</Link>
           
           <div className="flex items-center gap-2 border-l border-r border-[#EFECEF] px-4">
-            <a href="#fb" className="w-7 h-7 rounded-full border border-[#E4DFE4] flex items-center justify-center text-[10px] font-medium text-[#7D6B7D] hover:bg-[#F2EEF3]">FB</a>
-            <a href="#ig" className="w-7 h-7 rounded-full border border-[#E4DFE4] flex items-center justify-center text-[10px] font-medium text-[#7D6B7D] hover:bg-[#F2EEF3]">IG</a>
+            <a href="https://www.facebook.com/nails.eve12/" target="_blank" rel="noopener noreferrer" className="w-7 h-7 rounded-full border border-[#E4DFE4] flex items-center justify-center text-[10px] font-medium text-[#7D6B7D] hover:bg-[#F2EEF3]">FB</a>
+            <a href="https://www.instagram.com/iam_nailseve/" target="_blank" rel="noopener noreferrer"className="w-7 h-7 rounded-full border border-[#E4DFE4] flex items-center justify-center text-[10px] font-medium text-[#7D6B7D] hover:bg-[#F2EEF3]">IG</a>
           </div>
 
           <Link 
@@ -162,7 +154,7 @@ export default function RegisterPage() {
       {/* Footer */}
       <footer className="w-full bg-[#F2EEF3] border-t border-[#E5DFE5] py-6 px-12 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#7A6B7A]">
         <div className="flex items-center gap-2">
-          <span className="font-serif text-base font-bold text-[#2C242C]">nails eve</span>
+          <img src={logo} alt="Nails Eve Designs" className="h-6 w-auto object-contain" />
           <span className="italic font-serif text-[#7A6B7A]">Diseños a tu medida, momentos para ti.</span>
         </div>
         <span>© Nails Eve Designs</span>
