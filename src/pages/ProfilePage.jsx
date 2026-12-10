@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 import { useAuth } from '../context/UseAuthContext';
 import { getBookingsRequest, cancelBookingRequest } from '../api/bookings';
 import { ToastContainer } from 'react-toastify';
+import { toast } from 'react-toastify';
 
 export default function ProfilePage() {
   const { user, logout } = useAuth();

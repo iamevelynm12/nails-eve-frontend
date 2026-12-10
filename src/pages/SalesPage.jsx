@@ -11,6 +11,7 @@ import { createBookingRequest, getAvailabilityRequest } from '../api/bookings';
 import { previewPriceRequest } from '../api/quotes';
 import { createPaymentRequest, uploadReceiptRequest, getPaymentInfoRequest } from '../api/payments';
 import { ToastContainer } from 'react-toastify';
+import { toast } from 'react-toastify';
 
 // El formulario usa los valores del diseño; el backend usa estos nombres
 // El pago con tarjeta necesita una pasarela de pago (Mercado Pago, Stripe, etc.) ligada a la cuenta

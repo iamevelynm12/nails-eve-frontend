@@ -68,7 +68,11 @@ export default function AdminDashboardPage() {
       toast.error(apiMessage(err, 'No se pudo cargar la información del panel'));
     }
   };
-  useEffect(() => { loadAll(); }, []);
+  useEffect(() => {
+  loadAll();
+  const timer = setInterval(loadAll, 20000); // se actualiza cada 20 segundos
+  return () => clearInterval(timer);
+}, []);
 
   const paymentOf = (bookingId) => payments.find((pay) => (pay.id_cita?._id || pay.id_cita) === bookingId);
 
