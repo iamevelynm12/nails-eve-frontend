@@ -145,7 +145,7 @@ export function SalesPage() {
       <div className="min-h-screen bg-[#FAF8F9] flex flex-col justify-between font-sans text-[#2C242C]">
         <header className="w-full bg-white border-b border-[#F0ECEF] px-8 lg:px-12 py-5 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-3">
-            <img src={logo} alt="Nails Eve Designs" className="" />
+           <img src={logo} alt="Nails Eve Designs" style={{ height: '48px', width: 'auto', maxWidth: '100%' }} className="object-contain" />
           </Link>
         </header>
 
@@ -190,7 +190,7 @@ export function SalesPage() {
       {/* Navbar */}
       <header className="w-full bg-white border-b border-[#F0ECEF] px-8 lg:px-12 py-5 flex items-center justify-between">
         <Link to="/" className="flex items-center gap-3">
-          <img src={logo} alt="Nails Eve Designs" className="h-14 -my-2 w-auto object-contain" />
+          <img src={logo} alt="Nails Eve Designs" style={{ height: '48px', width: 'auto', maxWidth: '100%' }} className="object-contain" />
         </Link>
       </header>
 
